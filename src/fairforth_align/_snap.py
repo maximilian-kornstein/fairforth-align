@@ -55,10 +55,20 @@ def snap_end(level, end, pause_to, limit, fall=16.0, hold=4, back=0.10, forward=
     return end
 
 
-def snap(samples, times, rise=12.0, fall=16.0, gap=0.06):
+def snap(samples, times, rise=12.0, fall=16.0, gap=0.06, margin=20.0):
     """times: [(start, end), ...] in seconds, in order. Returns the same list with pause-facing edges moved."""
     level = energy(samples)
     duration = len(samples) / RATE
+    # A gap that is not quiet is not a pause (a word's first letter can fire late): the next
+    # word starts where the one before it ends.
+    loud = np.percentile(level, 90)
+    times = [tuple(t) for t in times]
+    for i in range(len(times) - 1):
+        a, b = times[i][1], times[i + 1][0]
+        if b - a > gap + 1e-9:
+            part = level[max(_index(a), 0):max(_index(b), 1)]
+            if len(part) and np.percentile(part, 25) > loud - margin:
+                times[i + 1] = (a, times[i + 1][1])
     out = []
     for i, (start, end) in enumerate(times):
         before = times[i - 1][1] if i else 0.0
