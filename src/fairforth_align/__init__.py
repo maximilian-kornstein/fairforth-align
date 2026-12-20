@@ -13,7 +13,7 @@ from functools import lru_cache
 
 import numpy as np
 
-from . import _audio, _core
+from . import _audio, _core, _snap
 
 __version__ = "0.1.0"
 __all__ = ["align", "Aligner", "Word"]
@@ -52,6 +52,8 @@ class Aligner:
         self.vocab = {token.lower(): index for token, index in vocab.items()}
         self.blank = config["pad_token_id"]
         self.hop = int(np.prod(config["conv_stride"]))  # samples per output frame (320 = 20 ms)
+        # A version 2 model marks the end of every word with a separator and has exact edges.
+        self.separator = self.vocab.get("|") if config.get("fairforth_align_version", 1) >= 2 else None
         options = onnxruntime.SessionOptions()
         if threads:
             options.intra_op_num_threads = threads
@@ -95,10 +97,15 @@ class Aligner:
             samples = _audio.resample(audio, sample_rate)
         if len(samples) < 400:
             raise ValueError("the audio is shorter than 25 ms")
-        units = _core.split_units(text, unit)
-        return self._align_ids(samples, units, [_core.normalize(u, self.vocab) for u in units])
+        units, spaced = [], []  # spaced: the unit follows a space in the text
+        for word in text.split():
+            parts = _core.split_units(word, unit)
+            units.extend(parts)
+            spaced.extend([True] + [False] * (len(parts) - 1))
+        return self._align_ids(samples, units, [_core.normalize(u, self.vocab) for u in units], spaced)
 
-    def _align_ids(self, samples: np.ndarray, units: list[str], ids: list[list[int]]) -> list[Word]:
+    def _align_ids(self, samples: np.ndarray, units: list[str], ids: list[list[int]],
+                   spaced: list[bool] | None = None) -> list[Word]:
         if not any(ids):
             raise ValueError("the text has no characters this model can align")
         # Compact columns: the characters of this text, the blank, and a free wildcard ("star").
@@ -106,24 +113,34 @@ class Aligner:
         # in for units with nothing to match (numbers, symbols) so they still get a time span.
         used = sorted({i for word in ids for i in word})
         column = {token: k for k, token in enumerate(used)}
-        blank, star = len(used), len(used) + 1
-        log_probs = self._log_probs(samples, np.array(used + [self.blank]))
-        emit = np.concatenate([log_probs, np.zeros((len(log_probs), 1), dtype=np.float32)], axis=1)
+        blank, star, sep = len(used), len(used) + 1, len(used) + 2
+        extra = [] if self.separator is None else [self.separator]
+        log_probs = self._log_probs(samples, np.array(used + [self.blank] + extra))
+        emit = np.concatenate([log_probs[:, :blank + 1], np.zeros((len(log_probs), 1), dtype=np.float32),
+                               log_probs[:, blank + 1:]], axis=1)
         labels, ranges, groups = [star], [], []  # groups: the units that share one range
+        separators = []  # version 2: per range, the label of the separator after it (or None)
         for k, word in enumerate(ids):
-            if word:
-                ranges.append((len(labels), len(labels) + len(word) - 1))
-                groups.append([k])
-                labels.extend(column[i] for i in word)
-            elif k and not ids[k - 1]:
+            if not word and k and not ids[k - 1]:
                 groups[-1].append(k)  # neighbouring unmatched units share one star
-            else:
-                ranges.append((len(labels), len(labels)))
-                groups.append([k])
-                labels.append(star)
+                continue
+            if ranges and self.separator is not None:
+                # the model writes a separator where the text has a space, except around
+                # Chinese and Japanese characters
+                marked = (spaced is None or spaced[k]) and not (_cjk_unit(units[k]) or _cjk_unit(units[groups[-1][-1]]))
+                separators.append(len(labels) if marked else None)
+                if marked:
+                    labels.append(sep)
+            ranges.append((len(labels), len(labels) + max(len(word), 1) - 1))
+            groups.append([k])
+            labels.extend([column[i] for i in word] or [star])
         labels.append(star)
         position = _core.viterbi(emit, np.array(labels), blank)
-        times = _core.word_times(position, ranges, self.hop / _audio.RATE, self.max_pad)
+        if self.separator is None:
+            times = _core.word_times(position, ranges, self.hop / _audio.RATE, self.max_pad)
+        else:
+            times = _core.separator_times(position, ranges, separators + [None], self.hop / _audio.RATE)
+            times = _snap.snap(samples, times)
         duration = len(samples) / _audio.RATE
         words = []
         for (start, end), members in zip(times, groups):
@@ -132,6 +149,10 @@ class Aligner:
                 words.append(Word(units[k], round(min(start + n * step, duration), 3),
                                   round(min(start + (n + 1) * step, duration), 3)))
         return words
+
+
+def _cjk_unit(unit: str) -> bool:
+    return len(unit) == 1 and _core.is_cjk(unit)
 
 
 def _local(folder: str, name: str) -> str:

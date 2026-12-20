@@ -151,3 +151,42 @@ def word_times(position: np.ndarray, ranges: list[tuple[int, int]], stride: floa
         times.append((start, end))
         previous_end = end
     return times
+
+
+def separator_times(position: np.ndarray, ranges: list[tuple[int, int]], separators: list[int | None],
+                    stride: float, join: float = 0.06) -> list[tuple[float, float]]:
+    """Start and end of each word in seconds, for a model that marks word ends with a separator.
+
+    position    per frame, the label index being spoken or -1 (from `viterbi`)
+    ranges      per word, (first label index, last label index)
+    separators  per word, the label index of the separator after it, or None
+    A word starts on the first frame of its first character and ends on the first frame of its
+    separator. A separator of one frame that touches the next word is a boundary in the middle
+    of that frame. A silence of at most `join` seconds after a separator belongs to the next
+    word. A word without a separator ends where the next one starts (the last word: after its
+    last character).
+    """
+    spoken = np.flatnonzero(position >= 0)
+    labels = position[spoken]
+    index = np.arange(labels[-1] + 1)
+    first = spoken[np.searchsorted(labels, index, side="left")]
+    last = spoken[np.searchsorted(labels, index, side="right") - 1]
+    count = len(ranges)
+    starts = [float(first[a]) for a, _ in ranges]
+    ends = []
+    for i, ((_, b), separator) in enumerate(zip(ranges, separators)):
+        if separator is not None:
+            ends.append(float(first[separator]))
+        else:
+            ends.append(starts[i + 1] if i + 1 < count else float(last[b] + 1))
+    for i in range(count - 1):
+        separator = separators[i]
+        if separator is None:
+            continue
+        gap = starts[i + 1] - ends[i]
+        if gap == 1 and last[separator] == first[separator]:
+            ends[i] += 0.5
+            starts[i + 1] = ends[i]
+        elif 0 < gap * stride <= join + 1e-9:
+            starts[i + 1] = ends[i]
+    return [(a * stride, max(a, b) * stride) for a, b in zip(starts, ends)]

@@ -77,3 +77,32 @@ def test_render_srt_and_vtt():
     srt = render(words, "Hello world.\nBye", "srt")
     assert srt == "1\n00:00:00,000 --> 00:00:01,000\nHello world.\n\n2\n00:01:01,200 --> 00:01:01,900\nBye"
     assert render(words, "Hello world.\nBye", "vtt").startswith("WEBVTT\n\n00:00:00.000 --> 00:00:01.000\nHello world.")
+
+
+def test_separator_times():
+    # labels: 0 1 | 2 | 3   (words "ab", "c", "d"; separators at label 2 and 4)
+    position = np.array([-1, 0, -1, 1, 2, 3, 3, 4, 4, -1, -1, -1, -1, 5, -1])
+    times = _core.separator_times(position, [(0, 1), (3, 3), (5, 5)], [2, 4, None], 0.02)
+    # "ab" starts on frame 1; its one-frame separator touches "c": they meet mid-frame (4.5)
+    assert times[0] == (0.02, 0.09) and times[1][0] == 0.09
+    # "c" ends on the first frame of its separator (7); the silence after it is long, so "d" keeps its start
+    assert times[1][1] == 0.14 and times[2] == (0.26, 0.28)
+    # a short silence after a separator belongs to the next word
+    position = np.array([0, 1, -1, -1, 2, -1])
+    assert _core.separator_times(position, [(0, 0), (2, 2)], [1, None], 0.02) == [(0.0, 0.02), (0.02, 0.1)]
+    # without a separator a unit ends where the next one starts
+    position = np.array([0, -1, -1, 1, -1])
+    assert _core.separator_times(position, [(0, 0), (1, 1)], [None, None], 0.02) == [(0.0, 0.06), (0.06, 0.08)]
+
+
+def test_snap_moves_only_edges_next_to_a_pause():
+    from fairforth_align import _snap
+
+    rate = 16000
+    rng = np.random.default_rng(0)
+    samples = rng.standard_normal(rate).astype(np.float32) * 1e-4
+    samples[int(0.30 * rate):int(0.60 * rate)] += rng.standard_normal(int(0.30 * rate)).astype(np.float32) * 0.1
+    (start, end), = _snap.snap(samples, [(0.26, 0.63)])
+    assert abs(start - 0.30) < 0.012 and abs(end - 0.60) < 0.012
+    touching = _snap.snap(samples, [(0.30, 0.45), (0.45, 0.60)])
+    assert touching[0][1] == 0.45 and touching[1][0] == 0.45
