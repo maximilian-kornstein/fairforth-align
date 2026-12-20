@@ -1,0 +1,31 @@
+name: test
+on:
+  push:
+    branches: [main]
+  pull_request:
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install pytest . && python -m pytest -q
+      - run: fairforth-align examples/en.mp3 examples/en.txt -o en.srt && head -8 en.srt
+  action:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./
+        with:
+          audio: examples/en.mp3
+          text: examples/en.txt
+          output: en.vtt
+      - run: test -s en.vtt && head -8 en.vtt
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t fairforth-align .
+      - run: docker run --rm -v "$PWD:/work" fairforth-align examples/en.mp3 examples/en.txt -o en.srt && test -s en.srt

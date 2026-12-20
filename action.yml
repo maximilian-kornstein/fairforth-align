@@ -1,0 +1,31 @@
+name: Fairforth Align
+description: Word timestamps or subtitles from audio and its transcript. Runs on the CPU in seconds.
+branding:
+  icon: clock
+  color: yellow
+inputs:
+  audio:
+    description: Audio file (wav, flac, ogg, mp3)
+    required: true
+  text:
+    description: A text file with the transcript, or the transcript itself
+    required: true
+  output:
+    description: File to write. The extension picks the format (.srt, .vtt, .tsv, else JSON)
+    required: true
+  version:
+    description: Version of the fairforth-align package (default, the latest)
+    required: false
+    default: ""
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        AUDIO: ${{ inputs.audio }}
+        TEXT: ${{ inputs.text }}
+        OUTPUT: ${{ inputs.output }}
+        VERSION: ${{ inputs.version }}
+      run: |
+        spec="fairforth-align${VERSION:+==$VERSION}"
+        pipx run --spec "$spec" fairforth-align "$AUDIO" "$TEXT" -o "$OUTPUT"

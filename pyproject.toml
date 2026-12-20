@@ -1,0 +1,29 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "fairforth-align"
+dynamic = ["version"]
+description = "Word timestamps for audio with a known transcript. 20M-parameter multilingual forced aligner, CPU only, no PyTorch."
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+requires-python = ">=3.9"
+authors = [{ name = "Fairforth" }]
+keywords = ["forced alignment", "word timestamps", "subtitles", "speech", "ctc", "onnx"]
+classifiers = [
+  "Programming Language :: Python :: 3",
+  "Topic :: Multimedia :: Sound/Audio :: Speech",
+]
+dependencies = ["numpy", "onnxruntime", "soundfile", "soxr", "huggingface_hub"]
+
+[project.urls]
+Homepage = "https://fairforth.ai"
+Model = "https://huggingface.co/Fairforth/align-20m"
+
+[project.scripts]
+fairforth-align = "fairforth_align.cli:main"
+
+[tool.hatch.version]
+path = "src/fairforth_align/__init__.py"
