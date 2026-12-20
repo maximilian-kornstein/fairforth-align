@@ -56,7 +56,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("-f", "--format", choices=["json", "srt", "vtt", "tsv"], help="default: from the -o extension, else json")
     parser.add_argument("-o", "--output", help="write here instead of printing")
     parser.add_argument("--unit", choices=["auto", "word", "char"], default="auto")
-    parser.add_argument("--model", help="Hub id or local folder (default: Fairforth/align-20m)")
+    parser.add_argument("--model", help="Hub id or local folder (default: Fairforth/align-20m-v2)")
     parser.add_argument("--precision", choices=["int8", "float32"], default="int8")
     args = parser.parse_args(argv)
 

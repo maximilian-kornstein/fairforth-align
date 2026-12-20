@@ -20,7 +20,7 @@ dependencies = ["numpy", "onnxruntime", "soundfile", "soxr", "huggingface_hub"]
 
 [project.urls]
 Homepage = "https://fairforth.ai"
-Model = "https://huggingface.co/Fairforth/align-20m"
+Model = "https://huggingface.co/Fairforth/align-20m-v2"
 
 [project.scripts]
 fairforth-align = "fairforth_align.cli:main"

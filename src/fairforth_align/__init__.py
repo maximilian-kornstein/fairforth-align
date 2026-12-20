@@ -15,10 +15,10 @@ import numpy as np
 
 from . import _audio, _core, _snap
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 __all__ = ["align", "Aligner", "Word"]
 
-DEFAULT_MODEL = "Fairforth/align-20m"
+DEFAULT_MODEL = "Fairforth/align-20m-v2"
 WINDOW, CONTEXT = 30 * _audio.RATE, 2 * _audio.RATE  # long audio: 30 s windows with 2 s of context
 
 

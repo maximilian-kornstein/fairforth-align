@@ -3,9 +3,9 @@
 [![PyPI](https://img.shields.io/pypi/v/fairforth-align)](https://pypi.org/project/fairforth-align/)
 [![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/maximilian-kornstein/fairforth-align/blob/main/examples/quickstart.ipynb)
 
-Word timestamps for audio when you already have the text. A 20M-parameter model that matches the
-accuracy of its 326M teacher. [Try it in your browser](https://fairforth.ai) ·
-[Model on Hugging Face](https://huggingface.co/Fairforth/align-20m)
+Word timestamps for audio when you already have the text. A 20M-parameter model that puts two
+thirds of word edges within 20 ms of a human's mark. [Try it in your browser](https://fairforth.ai) ·
+[Model on Hugging Face](https://huggingface.co/Fairforth/align-20m-v2)
 
 ```bash
 pip install fairforth-align
@@ -46,20 +46,22 @@ wrote them. Numbers and symbols get a time span too.
 | `unit="char"` | One timestamp per character, for any language. |
 | `precision="float32"` | The 82 MB model. Scores the same in our tests. |
 | `Aligner()` | Load once, call many times: `aligner = Aligner(); aligner(audio, text)`. |
+| `model="Fairforth/align-20m"` | The first model, as in version 0.1. |
 | arrays | `align(samples, text, sample_rate=44100)` takes a numpy array instead of a file. |
 
 ## Accuracy
 
-Median word-boundary error against reference timings, and the share of boundaries within 100 ms.
+Share of word edges within 20 ms of the reference, and the median error.
 
-| | Median | Within 100 ms |
+| | Within 20 ms | Median |
 |---|---|---|
-| Spontaneous speech in 25 languages the model never saw (DoReCo test, run once) | 25 ms | 89.4% |
-| English read speech (LibriSpeech dev-clean, 40 clips, used during development) | 20 ms | 95.8% |
+| English, hand-timed (TIMIT sample, 128 sentences) | 66% | 13 ms |
+| English read speech (LibriSpeech dev-clean, 40 clips, Montreal Forced Aligner times) | 79% | 10 ms |
+| Conversational English (DoReCo) | 51% | 20 ms |
+| Spontaneous speech in 3 languages the model never saw (DoReCo) | 45% | 24 ms |
 
-The model has 20.4M parameters. It was distilled from a 326M one and, run through the same
-decoder, stays within 0.5 ms of it on those 25 languages. Details and the training recipe
-are on the [model page](https://huggingface.co/Fairforth/align-20m).
+The model has 20.4M parameters. Version 0.1 scored 39% on the first row. Details and the training
+recipe are on the [model page](https://huggingface.co/Fairforth/align-20m-v2).
 
 ## Good to know
 
@@ -105,5 +107,5 @@ npx skills add maximilian-kornstein/fairforth-align
 
 ## Also works in
 
-WhisperX (`--align_model Fairforth/align-20m`) and ctc-forced-aligner
-(`--alignment_model Fairforth/align-20m`), with no code changes.
+WhisperX (`--align_model Fairforth/align-20m-v2`), with no code changes. For ctc-forced-aligner
+use the first model (`--alignment_model Fairforth/align-20m`).
