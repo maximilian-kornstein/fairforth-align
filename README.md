@@ -60,7 +60,8 @@ Share of word edges within 20 ms of the reference, and the median error.
 | Conversational English (DoReCo) | 51% | 20 ms |
 | Spontaneous speech in 3 languages the model never saw (DoReCo) | 45% | 24 ms |
 
-The model has 20.4M parameters. Version 0.1 scored 39% on the first row. Details and the training
+The model has 20.4M parameters. Version 0.1 scored 39% on the first row. These sets also guided
+development. Details and the training
 recipe are on the [model page](https://huggingface.co/Fairforth/align-20m-v2).
 
 ## Good to know
