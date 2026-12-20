@@ -125,9 +125,9 @@ class Aligner:
                 groups[-1].append(k)  # neighbouring unmatched units share one star
                 continue
             if ranges and self.separator is not None:
-                # the model writes a separator where the text has a space, except around
-                # Chinese and Japanese characters
-                marked = (spaced is None or spaced[k]) and not (_cjk_unit(units[k]) or _cjk_unit(units[groups[-1][-1]]))
+                # the model writes a separator where the text has a space and around every
+                # Chinese or Japanese character
+                marked = spaced is None or spaced[k] or _cjk_unit(units[k]) or _cjk_unit(units[groups[-1][-1]])
                 separators.append(len(labels) if marked else None)
                 if marked:
                     labels.append(sep)
