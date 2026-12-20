@@ -79,7 +79,7 @@ uvx fairforth-align talk.mp3 talk.txt -o talk.srt
 **GitHub Action**, to make subtitles in a workflow:
 
 ```yaml
-- uses: maximilian-kornstein/fairforth-align@v1
+- uses: maximilian-kornstein/fairforth-align@main
   with:
     audio: talk.mp3
     text: talk.txt
